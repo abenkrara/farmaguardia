@@ -298,6 +298,33 @@
       renderApp();
     }
 
+    function getMadridDateParts(date) {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Madrid',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        hourCycle: 'h23'
+      }).formatToParts(date);
+      return Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    }
+
+    function getDutyDayKey(date = new Date()) {
+      const parts = getMadridDateParts(date);
+      const dutyDate = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)));
+      if (Number(parts.hour) < 9) dutyDate.setUTCDate(dutyDate.getUTCDate() - 1);
+      return dutyDate.toISOString().slice(0, 10);
+    }
+
+    function isDataCurrentForDutyDay() {
+      const updatedDate = lastUpdatedIso ? new Date(lastUpdatedIso) : null;
+      if (!updatedDate || Number.isNaN(updatedDate.getTime())) return false;
+      const parts = getMadridDateParts(updatedDate);
+      const updatedDay = `${parts.year}-${parts.month}-${parts.day}`;
+      return updatedDay === getDutyDayKey();
+    }
+
     function updateFreshnessBadge() {
       const badge = document.getElementById('freshness-badge');
       if (!badge) return;
@@ -309,18 +336,49 @@
         return;
       }
 
-      const diffHours = (Date.now() - updatedDate.getTime()) / 36e5;
-      const hh = String(updatedDate.getHours()).padStart(2, '0');
-      const mm = String(updatedDate.getMinutes()).padStart(2, '0');
+      const parts = getMadridDateParts(updatedDate);
 
-      if (diffHours <= 24) {
-        badge.textContent = `Al día · ${hh}:${mm}`;
+      if (isDataCurrentForDutyDay()) {
+        badge.textContent = `Al día · ${parts.hour}:${parts.minute}`;
         badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0';
       } else {
-        const days = Math.max(1, Math.floor(diffHours / 24));
-        badge.textContent = `Hace ${days}d`;
+        badge.textContent = 'Turno sin sincronizar';
         badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0';
       }
+    }
+
+    function getMunicipioActual() {
+      const haystack = (pharma) => {
+        const zonas = Array.isArray(pharma.municipiosBusqueda) ? pharma.municipiosBusqueda.join(' ') : '';
+        return normalizeText(`${pharma.nombre} ${pharma.direccion} ${pharma.municipio} ${zonas}`);
+      };
+      const farmacia = (searchQuery
+        ? rawPharmacies.find((item) => haystack(item).includes(searchQuery))
+        : rawPharmacies.reduce((nearest, item) =>
+            !nearest || getDistanceKm(userLocation.lat, userLocation.lng, item.lat, item.lng) <
+              getDistanceKm(userLocation.lat, userLocation.lng, nearest.lat, nearest.lng)
+              ? item
+              : nearest,
+          null)) || null;
+      if (!farmacia) return 'Chiva';
+      const zonaBuscada = searchQuery && Array.isArray(farmacia.municipiosBusqueda)
+        ? farmacia.municipiosBusqueda.find((zona) => normalizeText(zona).includes(searchQuery))
+        : null;
+      return zonaBuscada || farmacia.municipio || 'Chiva';
+    }
+
+    function renderStaleTurnNotice(datosTurnoVigente) {
+      if (datosTurnoVigente) return '';
+      const municipioActual = getMunicipioActual();
+      const micofUrl = `https://www.micof.es/ver/124/?buscarLocalidadCp=${encodeURIComponent(municipioActual)}&buscarGuardia=on`;
+      return `
+        <div role="alert" class="rounded-2xl border border-amber-400/40 bg-amber-950/60 p-4">
+          <p class="text-sm font-bold text-amber-200">El turno de guardia vigente aún no está sincronizado</p>
+          <p class="mt-1 text-xs text-amber-100/80">Consulta la web oficial de MICOF para confirmar la farmacia de guardia.</p>
+          <a href="${micofUrl}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex rounded-xl bg-amber-300 px-3 py-2 text-xs font-bold text-slate-950">
+            Consultar turno actual en MICOF
+          </a>
+        </div>`;
     }
 
     // Initialize Leaflet Dark Map
@@ -585,6 +643,7 @@
     function renderApp() {
       updateClockDisplay();
       updateFreshnessBadge();
+      const datosTurnoVigente = isDataCurrentForDutyDay();
 
       const enriched = rawPharmacies
         .map((p) => {
@@ -604,6 +663,9 @@
           return true;
         })
         .sort((a, b) => {
+          if (datosTurnoVigente && Boolean(a.esGuardiaReal) !== Boolean(b.esGuardiaReal)) {
+            return a.esGuardiaReal ? -1 : 1;
+          }
           if (a.status.priority !== b.status.priority) {
             return a.status.priority - b.status.priority;
           }
@@ -634,8 +696,9 @@
 
       // Render Cards
       const listEl = document.getElementById('pharmacy-list');
+      const staleTurnNotice = renderStaleTurnNotice(datosTurnoVigente);
       if (enriched.length === 0) {
-        listEl.innerHTML = `
+        listEl.innerHTML = `${staleTurnNotice}
           <div class="text-center py-10 px-4 bg-white/5 rounded-2xl border border-white/10">
             <p class="text-sm font-semibold text-slate-300">No hay farmacias con este filtro</p>
             <button onclick="setFilter('all')" class="mt-2 text-xs font-bold text-emerald-400">Ver todas las farmacias</button>
@@ -643,9 +706,10 @@
         return;
       }
 
-      listEl.innerHTML = enriched
+      listEl.innerHTML = staleTurnNotice + enriched
         .map((p, idx) => {
           const isNearestOpen = idx === 0 && p.status.isOpen;
+          const esGuardiaDestacada = datosTurnoVigente && p.esGuardiaReal;
           const navUrl = getNavUrl(p.lat, p.lng, p.nombre);
           const coveredZone = searchQuery
             ? (Array.isArray(p.municipiosBusqueda) ? p.municipiosBusqueda : []).find(
@@ -671,6 +735,11 @@
                 <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${p.status.badgeClass} mb-1.5">
                   ${p.status.label}
                 </span>
+                ${
+                  esGuardiaDestacada
+                    ? '<span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/40 mb-1.5 ml-1">GUARDIA REAL MICOF</span>'
+                    : ''
+                }
                 <h3 class="font-bold text-base text-white truncate">${p.nombre}</h3>
                 <p class="text-xs text-slate-400 truncate mt-0.5">${p.direccion} · <span class="text-slate-300 font-medium">${p.municipio}</span></p>
                 ${

@@ -67,7 +67,7 @@ def extraer_coordenadas(href):
     return lat, lng
 
 
-def extraer_items_municipio(html, municipio_buscado, ids_vistos):
+def extraer_items_municipio(html, municipio_buscado, ids_vistos, es_guardia_real=False):
     soup = BeautifulSoup(html, "html.parser")
     items = soup.select(".farmacia-resultados--listado .farmacia-resultados__item")
     resultados = []
@@ -115,8 +115,17 @@ def extraer_items_municipio(html, municipio_buscado, ids_vistos):
         micof_id = id_match.group(1) if id_match else None
         unique_id = micof_id or f"{municipio.lower()}-{limpiar_telefono(telefono) or idx}"
         if unique_id in ids_vistos:
-            if municipio_buscado not in ids_vistos[unique_id]["municipiosBusqueda"]:
-                ids_vistos[unique_id]["municipiosBusqueda"].append(municipio_buscado)
+            farmacia_existente = ids_vistos[unique_id]
+            if municipio_buscado not in farmacia_existente["municipiosBusqueda"]:
+                farmacia_existente["municipiosBusqueda"].append(municipio_buscado)
+            if es_guardia_real:
+                farmacia_existente.update({
+                    "apertura": info_horario["apertura"],
+                    "cierre": info_horario["cierre"],
+                    "tramos": info_horario["tramos"],
+                    "esGuardiaReal": True,
+                    "es24h": True,
+                })
             continue
 
         farmacia = {
@@ -129,6 +138,8 @@ def extraer_items_municipio(html, municipio_buscado, ids_vistos):
             "lat": lat,
             "lng": lng,
             **info_horario,
+            "esGuardiaReal": es_guardia_real,
+            "es24h": info_horario["es24h"] or es_guardia_real,
         }
         ids_vistos[unique_id] = farmacia
         resultados.append(farmacia)
@@ -140,6 +151,7 @@ def ejecutar_scraping():
     farmacias_extraidas = []
     ids_vistos = {}
     ultimo_html = ""
+    fecha_guardia = datetime.now().astimezone().strftime("%d/%m/%Y 23:30")
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
@@ -158,30 +170,34 @@ def ejecutar_scraping():
 
         try:
             for municipio in MUNICIPIOS_OBJETIVO:
-                query = urlencode({
-                    "buscarLocalidadCp": municipio,
-                    "buscarGuardia": "on",
-                })
-                url = f"{MICOF_URL}?{query}"
-                print(f"Consultando MICOF para {municipio}: {url}")
-                try:
-                    page.goto(url, wait_until="domcontentloaded", timeout=30000)
-                    page.wait_for_timeout(500)
-                    ultimo_html = page.content()
-                    print(f"Página recibida: {page.url} | Título: {page.title()}")
+                for es_guardia_real in (False, True):
+                    parametros = {
+                        "buscarLocalidadCp": municipio,
+                        "buscarGuardia": "on",
+                    }
+                    if es_guardia_real:
+                        parametros["buscarFecha"] = fecha_guardia
+                    url = f"{MICOF_URL}?{urlencode(parametros)}"
+                    tipo_consulta = "turno 23:30" if es_guardia_real else "horario actual"
+                    print(f"Consultando MICOF para {municipio} ({tipo_consulta}): {url}")
+                    try:
+                        page.goto(url, wait_until="domcontentloaded", timeout=30000)
+                        page.wait_for_timeout(500)
+                        ultimo_html = page.content()
+                        print(f"Página recibida: {page.url} | Título: {page.title()}")
 
-                    if "anti-ddos" in page.title().lower() or "firewall" in page.title().lower():
-                        print(f"{municipio}: MICOF muestra una página de protección; no se intentará sortearla.")
-                        continue
+                        if "anti-ddos" in page.title().lower() or "firewall" in page.title().lower():
+                            print(f"{municipio}: MICOF muestra una página de protección; no se intentará sortearla.")
+                            continue
 
-                    nuevas, total_items = extraer_items_municipio(
-                        ultimo_html, municipio, ids_vistos
-                    )
-                    print(f"{municipio}: tarjetas={total_items}, farmacias válidas={len(nuevas)}.")
-                    farmacias_extraidas.extend(nuevas)
-                    page.wait_for_timeout(1000)
-                except Exception as exc:
-                    print(f"Error consultando MICOF para {municipio}: {exc}")
+                        nuevas, total_items = extraer_items_municipio(
+                            ultimo_html, municipio, ids_vistos, es_guardia_real
+                        )
+                        print(f"{municipio} ({tipo_consulta}): tarjetas={total_items}, farmacias válidas={len(nuevas)}.")
+                        farmacias_extraidas.extend(nuevas)
+                        page.wait_for_timeout(1000)
+                    except Exception as exc:
+                        print(f"Error consultando MICOF para {municipio} ({tipo_consulta}): {exc}")
         finally:
             browser.close()
 

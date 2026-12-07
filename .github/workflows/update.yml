@@ -2,7 +2,7 @@ name: Actualizar Farmacias de Guardia
 
 on:
   schedule:
-    - cron: '30 7 * * *' # Ejecución automática diaria (08:30 / 09:30 hora España)
+    - cron: '30 8 * * *' # Ejecución diaria después del cambio de turno (09:30 / 10:30 hora España)
   workflow_dispatch:      # Botón manual en la pestaña Actions de GitHub
 
 permissions:
