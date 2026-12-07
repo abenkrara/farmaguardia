@@ -28,6 +28,14 @@ jobs:
       - name: Ejecutar scraper y geocodificar
         run: python scraper/scraper.py
 
+      - name: Subir HTML de diagnóstico si no hubo resultados
+        if: hashFiles('scraper/debug_last_run.html') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-scraper-html
+          path: scraper/debug_last_run.html
+          retention-days: 3
+
       - name: Guardar cambios en el repositorio
         run: |
           git config user.name "github-actions[bot]"
