@@ -12,7 +12,6 @@ OUTPUT_PATH = "public/data/guardias.json"
 DEBUG_HTML_PATH = "scraper/debug_last_run.html"
 MUNICIPIOS_OBJETIVO = ["Chiva", "Cheste", "Buñol", "Godelleta", "Aldaia"]
 FUENTES = [
-    ("Consejo General de Farmacéuticos", "https://www.farmaceuticos.com/farmacias-de-guardia/"),
     ("MICOF Valencia", "https://www.micof.es/guardias"),
 ]
 
