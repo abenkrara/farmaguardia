@@ -1,4 +1,4 @@
-const CACHE_NAME = 'farmaguardia-v1';
+const CACHE_NAME = 'farmaguardia-v2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
