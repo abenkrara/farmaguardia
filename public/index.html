@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FarmaGuardia" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <title>FarmaGuardia · Urgencias 24h</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            night: '#090d16',
+            card: '#111827',
+            cardHover: '#1a2234'
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Leaflet Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background-color: #090d16;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    }
+    #map {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background: #090d16;
+    }
+    .leaflet-control-attribution {
+      display: none !important;
+    }
+    /* Bottom Sheet */
+    #bottom-sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 20;
+      background: rgba(13, 19, 33, 0.96);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
+      border-top-left-radius: 24px;
+      border-top-right-radius: 24px;
+      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.75);
+      transition: height 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      padding-bottom: env(safe-area-inset-bottom, 12px);
+    }
+    #bottom-sheet.dragging {
+      transition: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* User GPS Marker Pulse */
+    .user-beacon {
+      width: 18px;
+      height: 18px;
+      background: #38bdf8;
+      border: 3px solid #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 0 0 8px rgba(56, 189, 248, 0.25);
+      animation: pulseBeacon 2s infinite;
+    }
+    @keyframes pulseBeacon {
+      0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.55); }
+      70% { box-shadow: 0 0 0 16px rgba(56, 189, 248, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+    }
+    /* Pharmacy Marker */
+    .pharma-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-weight: 800;
+      font-size: 18px;
+      color: #fff;
+      border: 2.5px solid #090d16;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+      transition: transform 0.2s ease;
+    }
+    .pharma-pin.open { background: #10b981; }
+    .pharma-pin.closing { background: #f59e0b; }
+    .pharma-pin.night { background: #6366f1; }
+    .pharma-pin.closed { background: #475569; opacity: 0.7; }
+    .pharma-pin.selected {
+      transform: scale(1.25);
+      border-color: #ffffff;
+      z-index: 999 !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Fullscreen Dark Map -->
+  <div id="map"></div>
+
+  <!-- Top Floating Header (Safe-Area Aware) -->
+  <header class="fixed top-0 left-0 right-0 z-10 px-4 pt-3 pointer-events-none" style="padding-top: max(12px, env(safe-area-inset-top));">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+      <!-- Brand + GPS Status Pill -->
+      <div class="pointer-events-auto flex items-center gap-2.5 bg-[#0d1321]/90 backdrop-blur-md border border-white/10 px-3.5 py-2 rounded-2xl shadow-xl">
+        <div class="w-7 h-7 rounded-xl bg-emerald-500 flex items-center justify-center text-night font-black text-lg shadow-md shadow-emerald-500/30">+</div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="font-bold text-sm tracking-tight text-white">FarmaGuardia</span>
+            <span id="offline-badge" class="hidden text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">OFFLINE</span>
+          </div>
+          <p id="gps-label" class="text-[11px] text-slate-400 leading-tight">Localizando GPS...</p>
+        </div>
+      </div>
+
+      <!-- Right Controls: Clock Simulator + Re-center GPS -->
+      <div class="pointer-events-auto flex items-center gap-2">
+        <button id="btn-time-toggle" onclick="toggleTimeBar()" class="bg-[#0d1321]/90 backdrop-blur-md border border-white/10 px-3 py-2 rounded-2xl text-xs font-semibold text-slate-200 shadow-xl flex items-center gap-1.5 active:scale-95 transition">
+          <span>🕒</span>
+          <span id="current-clock-display">--:--</span>
+        </button>
+        <button onclick="recenterGPS()" title="Mi ubicación" class="bg-[#0d1321]/90 backdrop-blur-md border border-white/10 p-2.5 rounded-2xl text-sky-400 shadow-xl active:scale-95 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v2m0 16v2M2 12h2m16 0h2m-10 5a5 5 0 100-10 5 5 0 000 10z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible Time Simulation Bar (For testing night/closing shifts) -->
+    <div id="time-sim-bar" class="hidden max-w-lg mx-auto mt-2 pointer-events-auto bg-[#0d1321]/95 backdrop-blur-md border border-white/10 p-2 rounded-2xl shadow-2xl flex items-center justify-between gap-1.5">
+      <span class="text-[11px] text-slate-400 pl-2 font-medium">Simular turno:</span>
+      <div class="flex items-center gap-1">
+        <button onclick="setSimulatedTime(null)" data-sim="real" class="sim-btn px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-emerald-500 text-night">Real</button>
+        <button onclick="setSimulatedTime('21:35')" data-sim="21:35" class="sim-btn px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-white/5 text-slate-300">21:35</button>
+        <button onclick="setSimulatedTime('03:15')" data-sim="03:15" class="sim-btn px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-white/5 text-slate-300">03:15</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Thumb-Zone Draggable Bottom Sheet -->
+  <section id="bottom-sheet" style="height: 54vh;">
+    <!-- Drag Handle + View Snap Controls -->
+    <div id="sheet-handle" class="pt-2.5 pb-2 px-4 cursor-grab active:cursor-grabbing select-none shrink-0">
+      <div class="w-10 h-1.5 bg-slate-600/70 rounded-full mx-auto mb-2.5"></div>
+      <div class="max-w-lg mx-auto flex items-center justify-between">
+        <div>
+          <h2 id="sheet-title" class="text-sm font-bold text-white">Farmacias de guardia cercanas</h2>
+          <p id="sheet-subtitle" class="text-[11px] text-slate-400">Ordenadas por disponibilidad y distancia</p>
+        </div>
+        <div class="flex bg-white/5 p-0.5 rounded-xl border border-white/10 text-[11px] font-semibold">
+          <button onclick="snapSheet('min')" id="snap-min" class="px-2.5 py-1 rounded-lg text-slate-400">Mapa</button>
+          <button onclick="snapSheet('mid')" id="snap-mid" class="px-2.5 py-1 rounded-lg bg-white/15 text-white">Mixto</button>
+          <button onclick="snapSheet('max')" id="snap-max" class="px-2.5 py-1 rounded-lg text-slate-400">Lista</button>
+        </div>
+      </div>
+
+      <!-- Quick Thumb Filter Pills -->
+      <div class="max-w-lg mx-auto flex items-center gap-2 overflow-x-auto no-scrollbar mt-3 pb-0.5">
+        <button onclick="setFilter('all')" data-filter="all" class="filter-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500 text-night">Todas</button>
+        <button onclick="setFilter('open')" data-filter="open" class="filter-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/5 text-slate-300 border border-white/10">Abiertas ahora</button>
+        <button onclick="setFilter('24h')" data-filter="24h" class="filter-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/5 text-slate-300 border border-white/10">24h / Nocturna</button>
+        <button onclick="setFilter('timbre')" data-filter="timbre" class="filter-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/5 text-slate-300 border border-white/10">Con timbre</button>
+      </div>
+    </div>
+
+    <!-- Scrollable Cards Container -->
+    <div id="pharmacy-list" class="flex-1 overflow-y-auto px-4 pb-6 space-y-3 max-w-lg w-full mx-auto">
+      <!-- Cards injected dynamically -->
+    </div>
+  </section>
+
+  <!-- Pharmacy Detail Modal -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+    <div class="bg-[#111827] border-t sm:border border-white/15 w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slide-up" style="padding-bottom: max(20px, env(safe-area-inset-bottom));">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <span id="modal-badge" class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full mb-1.5"></span>
+          <h3 id="modal-name" class="text-lg font-extrabold text-white leading-snug"></h3>
+          <p id="modal-address" class="text-xs text-slate-300 mt-0.5"></p>
+        </div>
+        <button onclick="closeModal()" class="p-2 rounded-full bg-white/10 text-slate-300 hover:text-white">✕</button>
+      </div>
+
+      <div id="modal-notes" class="bg-white/5 border border-white/10 rounded-2xl p-3 text-xs text-slate-300 mb-3 leading-relaxed"></div>
+
+      <div id="modal-services" class="flex flex-wrap gap-1.5 mb-4"></div>
+
+      <div class="grid grid-cols-2 gap-2.5 mb-2.5">
+        <a id="modal-nav" href="#" target="_blank" class="flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-night font-bold text-sm py-3 rounded-2xl shadow-lg shadow-emerald-500/20 active:scale-95 transition">
+          <span>🧭 Cómo llegar</span>
+        </a>
+        <a id="modal-call" href="#" class="flex items-center justify-center gap-2 bg-white/10 hover:bg-white/15 text-white font-bold text-sm py-3 rounded-2xl border border-white/10 active:scale-95 transition">
+          <span>📞 Llamar</span>
+        </a>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="modal-copy" class="flex items-center justify-center gap-1.5 bg-white/5 text-slate-300 font-semibold text-xs py-2.5 rounded-xl border border-white/10 active:scale-95 transition">
+          <span>📋 Copiar dirección</span>
+        </button>
+        <button id="modal-share" class="flex items-center justify-center gap-1.5 bg-white/5 text-slate-300 font-semibold text-xs py-2.5 rounded-xl border border-white/10 active:scale-95 transition">
+          <span>📲 Enviar por WhatsApp</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Feedback -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden bg-emerald-500 text-night font-bold text-xs px-4 py-2 rounded-full shadow-xl"></div>
+
+  <script>
+    // Register Service Worker for Offline PWA Support
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
+    }
+
+    // State
+    let rawPharmacies = [];
+    let userLocation = { lat: 39.4735, lng: -0.7186, isFallback: true }; // Default: Chiva center
+    let activeFilter = 'all';
+    let simulatedTime = null; // null = real system clock
+    let selectedId = null;
+    let map, userMarker;
+    let markersLayer = [];
+
+    // Initialize Leaflet Dark Map
+    function initMap() {
+      map = L.map('map', {
+        center: [userLocation.lat, userLocation.lng],
+        zoom: 13,
+        zoomControl: false
+      });
+
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        maxZoom: 19
+      }).addTo(map);
+
+      updateUserMarker();
+    }
+
+    function updateUserMarker() {
+      if (!map) return;
+      if (userMarker) map.removeLayer(userMarker);
+      const icon = L.divIcon({
+        className: '',
+        html: '<div class="user-beacon"></div>',
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+      });
+      userMarker = L.marker([userLocation.lat, userLocation.lng], { icon }).addTo(map);
+    }
+
+    // Haversine Distance (km)
+    function getDistanceKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = ((lat2 - lat1) * Math.PI) / 180;
+      const dLon = ((lon2 - lon1) * Math.PI) / 180;
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos((lat1 * Math.PI) / 180) *
+          Math.cos((lat2 * Math.PI) / 180) *
+          Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDistance(km) {
+      if (km < 1) return `${Math.round(km * 1000)} m`;
+      return `${km.toFixed(1)} km`;
+    }
+
+    // Native Navigation Deep Link (iOS Apple Maps vs Android/Web Google Maps)
+    function getNavUrl(lat, lng, name) {
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      if (isIOS) {
+        return `maps://?daddr=${lat},${lng}&q=${encodeURIComponent(name)}`;
+      }
+      return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+    }
+
+    // Evaluate Shift & Status in Real Time
+    function getCurrentMinutes() {
+      if (simulatedTime) {
+        const [h, m] = simulatedTime.split(':').map(Number);
+        return h * 60 + m;
+      }
+      const now = new Date();
+      return now.getHours() * 60 + now.getMinutes();
+    }
+
+    function updateClockDisplay() {
+      const mins = getCurrentMinutes();
+      const h = String(Math.floor(mins / 60)).padStart(2, '0');
+      const m = String(mins % 60).padStart(2, '0');
+      document.getElementById('current-clock-display').textContent = simulatedTime ? `${h}:${m} (Sim)` : `${h}:${m}`;
+    }
+
+    function evaluateStatus(pharma) {
+      const nowMins = getCurrentMinutes();
+      const isNightHours = nowMins >= 22 * 60 || nowMins < 9 * 60;
+
+      if (pharma.es24h) {
+        if (isNightHours) {
+          return {
+            code: 'night',
+            isOpen: true,
+            priority: 1,
+            label: pharma.timbreNocturno ? 'GUARDIA NOCTURNA · TIMBRE' : 'ABIERTA 24H',
+            badgeClass: 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40',
+            subHorario: 'Turno 24h (09:00 - 09:00)'
+          };
+        }
+        return {
+          code: 'open',
+          isOpen: true,
+          priority: 1,
+          label: 'ABIERTA · GUARDIA 24H',
+          badgeClass: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40',
+          subHorario: 'Abierta todo el día y noche'
+        };
+      }
+
+      // Standard daytime shift (e.g. 09:00 - 22:00)
+      const [openH, openM] = pharma.apertura.split(':').map(Number);
+      const [closeH, closeM] = pharma.cierre.split(':').map(Number);
+      const openMins = openH * 60 + openM;
+      const closeMins = closeH * 60 + closeM;
+
+      if (nowMins >= openMins && nowMins < closeMins) {
+        const minsLeft = closeMins - nowMins;
+        if (minsLeft <= 45) {
+          return {
+            code: 'closing',
+            isOpen: true,
+            priority: 2,
+            label: `CIERRA EN ${minsLeft} MIN`,
+            badgeClass: 'bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse',
+            subHorario: `Horario: ${pharma.apertura} - ${pharma.cierre}`
+          };
+        }
+        return {
+          code: 'open',
+          isOpen: true,
+          priority: 1,
+          label: `ABIERTA HASTA ${pharma.cierre}`,
+          badgeClass: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40',
+          subHorario: `Horario: ${pharma.apertura} - ${pharma.cierre}`
+        };
+      }
+
+      return {
+        code: 'closed',
+        isOpen: false,
+        priority: 3,
+        label: `CERRADA · ABRE ${pharma.apertura}`,
+        badgeClass: 'bg-slate-700/40 text-slate-400 border border-slate-600/40',
+        subHorario: `Turno finalizado (${pharma.apertura} - ${pharma.cierre})`
+      };
+    }
+
+    // Load Data (Network + LocalStorage Offline Fallback)
+    async function loadPharmacies() {
+      try {
+        const res = await fetch('/data/guardias.json');
+        if (!res.ok) throw new Error('Network error');
+        const data = await res.json();
+        rawPharmacies = data.farmacias || [];
+        localStorage.setItem('fg_cached_data', JSON.stringify(rawPharmacies));
+        document.getElementById('offline-badge').classList.add('hidden');
+      } catch (e) {
+        const cached = localStorage.getItem('fg_cached_data');
+        if (cached) {
+          rawPharmacies = JSON.parse(cached);
+          document.getElementById('offline-badge').classList.remove('hidden');
+        }
+      }
+      renderApp();
+    }
+
+    // Request Real Device GPS
+    function requestGPS() {
+      if (!('geolocation' in navigator)) {
+        document.getElementById('gps-label').textContent = 'Chiva · Ubicación por defecto';
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          userLocation = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            isFallback: false
+          };
+          document.getElementById('gps-label').textContent = 'GPS Activo · Precisión exacta';
+          updateUserMarker();
+          map.setView([userLocation.lat, userLocation.lng], 13);
+          renderApp();
+        },
+        () => {
+          document.getElementById('gps-label').textContent = 'Chiva · Ubicación aproximada';
+          renderApp();
+        },
+        { enableHighAccuracy: true, timeout: 7000, maximumAge: 60000 }
+      );
+    }
+
+    function recenterGPS() {
+      map.flyTo([userLocation.lat, userLocation.lng], 14, { duration: 0.7 });
+      requestGPS();
+    }
+
+    // Render Map Pins & Bottom Sheet List
+    function renderApp() {
+      updateClockDisplay();
+
+      const enriched = rawPharmacies
+        .map((p) => {
+          const status = evaluateStatus(p);
+          const distKm = getDistanceKm(userLocation.lat, userLocation.lng, p.lat, p.lng);
+          return { ...p, status, distKm };
+        })
+        .filter((p) => {
+          if (activeFilter === 'open') return p.status.isOpen;
+          if (activeFilter === '24h') return p.es24h;
+          if (activeFilter === 'timbre') return p.timbreNocturno;
+          return true;
+        })
+        .sort((a, b) => {
+          if (a.status.priority !== b.status.priority) {
+            return a.status.priority - b.status.priority;
+          }
+          return a.distKm - b.distKm;
+        });
+
+      // Clear & Redraw Map Markers
+      markersLayer.forEach((m) => map.removeLayer(m));
+      markersLayer = [];
+
+      enriched.forEach((p) => {
+        const isSel = p.id === selectedId;
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="pharma-pin ${p.status.code} ${isSel ? 'selected' : ''}">+</div>`,
+          iconSize: [34, 34],
+          iconAnchor: [17, 17]
+        });
+        const marker = L.marker([p.lat, p.lng], { icon })
+          .addTo(map)
+          .on('click', () => {
+            selectedId = p.id;
+            renderApp();
+            openModal(p);
+          });
+        markersLayer.push(marker);
+      });
+
+      // Render Cards
+      const listEl = document.getElementById('pharmacy-list');
+      if (enriched.length === 0) {
+        listEl.innerHTML = `
+          <div class="text-center py-10 px-4 bg-white/5 rounded-2xl border border-white/10">
+            <p class="text-sm font-semibold text-slate-300">No hay farmacias con este filtro</p>
+            <button onclick="setFilter('all')" class="mt-2 text-xs font-bold text-emerald-400">Ver todas las farmacias</button>
+          </div>`;
+        return;
+      }
+
+      listEl.innerHTML = enriched
+        .map((p, idx) => {
+          const isNearestOpen = idx === 0 && p.status.isOpen;
+          const navUrl = getNavUrl(p.lat, p.lng, p.nombre);
+          return `
+          <article onclick='openModalById("${p.id}")' class="relative rounded-2xl p-4 transition cursor-pointer ${
+            isNearestOpen
+              ? 'bg-gradient-to-br from-emerald-950/70 to-[#111827] border border-emerald-500/40 shadow-lg shadow-emerald-950/30'
+              : 'bg-[#111827]/90 border border-white/10 hover:border-white/20'
+          }">
+            ${
+              isNearestOpen
+                ? '<div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-400 mb-1.5 flex items-center gap-1">⚡ Más cercana disponible ahora</div>'
+                : ''
+            }
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${p.status.badgeClass} mb-1.5">
+                  ${p.status.label}
+                </span>
+                <h3 class="font-bold text-base text-white truncate">${p.nombre}</h3>
+                <p class="text-xs text-slate-400 truncate mt-0.5">${p.direccion} · <span class="text-slate-300 font-medium">${p.municipio}</span></p>
+              </div>
+              <div class="text-right shrink-0">
+                <span class="inline-block bg-white/10 text-white font-extrabold text-xs px-2.5 py-1 rounded-xl">
+                  ${formatDistance(p.distKm)}
+                </span>
+                <p class="text-[10px] text-slate-400 mt-1">~${Math.max(1, Math.round((p.distKm / 40) * 60))} min coche</p>
+              </div>
+            </div>
+
+            <!-- Action Buttons (Stop propagation so card modal doesn't overlap) -->
+            <div class="grid grid-cols-3 gap-2 mt-3.5" onclick="event.stopPropagation()">
+              <a href="${navUrl}" target="_blank" class="col-span-2 flex items-center justify-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-night font-bold text-xs py-2.5 rounded-xl shadow-md shadow-emerald-500/20 active:scale-95 transition">
+                <span>🧭 Cómo llegar</span>
+              </a>
+              <div class="grid grid-cols-2 gap-1.5">
+                <a href="tel:${p.telefono}" title="Llamar" class="flex items-center justify-center bg-white/10 hover:bg-white/15 text-white rounded-xl py-2.5 text-sm active:scale-95 transition">
+                  📞
+                </a>
+                <button onclick='sharePharmacy("${p.id}")' title="Compartir" class="flex items-center justify-center bg-white/10 hover:bg-white/15 text-white rounded-xl py-2.5 text-sm active:scale-95 transition">
+                  📲
+                </button>
+              </div>
+            </div>
+          </article>`;
+        })
+        .join('');
+    }
+
+    // Filter & Simulation Controls
+    function setFilter(filter) {
+      activeFilter = filter;
+      document.querySelectorAll('.filter-pill').forEach((btn) => {
+        const active = btn.dataset.filter === filter;
+        btn.className = active
+          ? 'filter-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500 text-night'
+          : 'filter-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/5 text-slate-300 border border-white/10';
+      });
+      renderApp();
+    }
+
+    function toggleTimeBar() {
+      document.getElementById('time-sim-bar').classList.toggle('hidden');
+    }
+
+    function setSimulatedTime(timeStr) {
+      simulatedTime = timeStr;
+      document.querySelectorAll('.sim-btn').forEach((btn) => {
+        const isMatch = (timeStr === null && btn.dataset.sim === 'real') || btn.dataset.sim === timeStr;
+        btn.className = isMatch
+          ? 'sim-btn px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-emerald-500 text-night'
+          : 'sim-btn px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-white/5 text-slate-300';
+      });
+      renderApp();
+    }
+
+    // Modal & Share Actions
+    function openModalById(id) {
+      const p = rawPharmacies.find((item) => item.id === id);
+      if (p) openModal(p);
+    }
+
+    function openModal(p) {
+      const status = evaluateStatus(p);
+      const distKm = getDistanceKm(userLocation.lat, userLocation.lng, p.lat, p.lng);
+      map.flyTo([p.lat, p.lng], 15, { duration: 0.6 });
+
+      const badge = document.getElementById('modal-badge');
+      badge.textContent = `${status.label} · ${formatDistance(distKm)}`;
+      badge.className = `inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full mb-1.5 ${status.badgeClass}`;
+
+      document.getElementById('modal-name').textContent = p.nombre;
+      document.getElementById('modal-address').textContent = `${p.direccion}, ${p.municipio} · Tel: ${p.telefono}`;
+      document.getElementById('modal-notes').textContent = p.notas || status.subHorario;
+
+      document.getElementById('modal-services').innerHTML = (p.servicios || [])
+        .map((s) => `<span class="text-[11px] bg-white/5 border border-white/10 text-slate-300 px-2.5 py-1 rounded-lg">${s}</span>`)
+        .join('');
+
+      document.getElementById('modal-nav').href = getNavUrl(p.lat, p.lng, p.nombre);
+      document.getElementById('modal-call').href = `tel:${p.telefono}`;
+
+      document.getElementById('modal-copy').onclick = () => {
+        navigator.clipboard.writeText(`${p.nombre} - ${p.direccion}, ${p.municipio}`);
+        showToast('Dirección copiada');
+      };
+      document.getElementById('modal-share').onclick = () => sharePharmacy(p.id);
+
+      const modal = document.getElementById('detail-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('detail-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function sharePharmacy(id) {
+      const p = rawPharmacies.find((item) => item.id === id);
+      if (!p) return;
+      const mapsLink = `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
+      const text = `🏥 *Farmacia de Guardia:* ${p.nombre}
+📍 ${p.direccion}, ${p.municipio}
+📞 Tel: ${p.telefono}
+🗺️ Cómo llegar: ${mapsLink}`;
+
+      if (navigator.share) {
+        navigator.share({ title: p.nombre, text }).catch(() => {});
+      } else {
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+      }
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 2200);
+    }
+
+    // Bottom Sheet Touch Drag & Snap Logic
+    const sheet = document.getElementById('bottom-sheet');
+    const handle = document.getElementById('sheet-handle');
+    let startY = 0;
+    let startHeight = 0;
+
+    function snapSheet(mode) {
+      const heights = { min: '25vh', mid: '54vh', max: '84vh' };
+      sheet.style.height = heights[mode];
+      ['min', 'mid', 'max'].forEach((m) => {
+        const btn = document.getElementById(`snap-${m}`);
+        btn.className = m === mode
+          ? 'px-2.5 py-1 rounded-lg bg-white/15 text-white'
+          : 'px-2.5 py-1 rounded-lg text-slate-400';
+      });
+    }
+
+    handle.addEventListener('touchstart', (e) => {
+      startY = e.touches[0].clientY;
+      startHeight = sheet.getBoundingClientRect().height;
+      sheet.classList.add('dragging');
+    }, { passive: true });
+
+    handle.addEventListener('touchmove', (e) => {
+      const deltaY = startY - e.touches[0].clientY;
+      const newHeight = Math.min(window.innerHeight * 0.88, Math.max(window.innerHeight * 0.22, startHeight + deltaY));
+      sheet.style.height = `${newHeight}px`;
+    }, { passive: true });
+
+    handle.addEventListener('touchend', () => {
+      sheet.classList.remove('dragging');
+      const ratio = sheet.getBoundingClientRect().height / window.innerHeight;
+      if (ratio < 0.36) snapSheet('min');
+      else if (ratio < 0.68) snapSheet('mid');
+      else snapSheet('max');
+    });
+
+    // Boot
+    initMap();
+    loadPharmacies();
+    requestGPS();
+    setInterval(renderApp, 30000); // Refresh open/closing status every 30s
+  </script>
+</body>
+</html>

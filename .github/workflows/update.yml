@@ -1,0 +1,36 @@
+name: Actualizar Farmacias de Guardia
+
+on:
+  schedule:
+    - cron: '30 7 * * *' # Ejecución automática diaria (08:30 / 09:30 hora España)
+  workflow_dispatch:      # Botón manual en la pestaña Actions de GitHub
+
+permissions:
+  contents: write
+
+jobs:
+  update-guardias:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias y Chromium
+        run: |
+          pip install -r scraper/requirements.txt
+          playwright install chromium
+
+      - name: Ejecutar scraper y geocodificar
+        run: python scraper/scraper.py
+
+      - name: Guardar cambios en el repositorio
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add public/data/guardias.json scraper/coords_cache.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: actualizar turnos de guardia" && git push)

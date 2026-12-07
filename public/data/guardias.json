@@ -1,0 +1,119 @@
+{
+  "actualizado": "2026-12-07T08:30:00+01:00",
+  "fuente": "MICOF Valencia (Datos iniciales listos para producción)",
+  "farmacias": [
+    {
+      "id": "chiva-1",
+      "nombre": "Farmacia Lda. María Teresa Navarro",
+      "direccion": "Av. Doctor Corachán, 18",
+      "municipio": "Chiva",
+      "telefono": "962520144",
+      "apertura": "09:00",
+      "cierre": "09:00",
+      "es24h": true,
+      "timbreNocturno": true,
+      "lat": 39.4731,
+      "lng": -0.7178,
+      "servicios": [
+        "Guardia 24h",
+        "Timbre nocturno",
+        "Fórmulas magistrales"
+      ],
+      "notas": "Acceso por puerta principal hasta las 22:00h. A partir de las 22:00h atención mediante timbre lateral."
+    },
+    {
+      "id": "chiva-2",
+      "nombre": "Farmacia Plaza Gil Escartí",
+      "direccion": "Plaza Gil Escartí, 4",
+      "municipio": "Chiva",
+      "telefono": "962520389",
+      "apertura": "09:00",
+      "cierre": "22:00",
+      "es24h": false,
+      "timbreNocturno": false,
+      "lat": 39.4744,
+      "lng": -0.7195,
+      "servicios": [
+        "Turno diurno",
+        "Ortopedia",
+        "Toma de tensión"
+      ],
+      "notas": "Guardia diurna ininterrumpida hasta las 22:00h."
+    },
+    {
+      "id": "cheste-1",
+      "nombre": "Farmacia Central Cheste",
+      "direccion": "Calle Chiva, 26",
+      "municipio": "Cheste",
+      "telefono": "962510215",
+      "apertura": "09:00",
+      "cierre": "09:00",
+      "es24h": true,
+      "timbreNocturno": true,
+      "lat": 39.4938,
+      "lng": -0.6829,
+      "servicios": [
+        "Guardia 24h",
+        "Timbre nocturno",
+        "Pediatría"
+      ],
+      "notas": "Guardia permanente 24 horas. Timbre iluminado a la derecha del escaparate."
+    },
+    {
+      "id": "bunol-1",
+      "nombre": "Farmacia San Luis Buñol",
+      "direccion": "Av. Blasco Ibáñez, 32",
+      "municipio": "Buñol",
+      "telefono": "962500412",
+      "apertura": "09:00",
+      "cierre": "09:00",
+      "es24h": true,
+      "timbreNocturno": true,
+      "lat": 39.4192,
+      "lng": -0.7894,
+      "servicios": [
+        "Guardia 24h",
+        "Timbre nocturno",
+        "SPD"
+      ],
+      "notas": "Fácil aparcamiento frente a la avenida. Guardia nocturna por ventanilla."
+    },
+    {
+      "id": "godelleta-1",
+      "nombre": "Farmacia Godelleta",
+      "direccion": "Calle Mayor, 15",
+      "municipio": "Godelleta",
+      "telefono": "961800127",
+      "apertura": "09:00",
+      "cierre": "22:00",
+      "es24h": false,
+      "timbreNocturno": false,
+      "lat": 39.4235,
+      "lng": -0.6851,
+      "servicios": [
+        "Turno diurno",
+        "Dermofarmacia"
+      ],
+      "notas": "Abierta en turno de guardia reforzado hasta las 22:00h."
+    },
+    {
+      "id": "bonaire-1",
+      "nombre": "Farmacia Parque Comercial Bonaire",
+      "direccion": "Autovía A-3, Km 345 (C.C. Bonaire)",
+      "municipio": "Aldaia",
+      "telefono": "961579210",
+      "apertura": "09:30",
+      "cierre": "22:00",
+      "es24h": false,
+      "timbreNocturno": false,
+      "lat": 39.4664,
+      "lng": -0.5238,
+      "servicios": [
+        "Horario ampliado",
+        "Parking gratuito",
+        "Ortopedia"
+      ],
+      "notas": "Acceso directo desde el parking exterior junto a zona de restauración."
+    }
+  ]
+}
