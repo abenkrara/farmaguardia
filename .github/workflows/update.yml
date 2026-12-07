@@ -25,7 +25,7 @@ jobs:
           pip install -r scraper/requirements.txt
           playwright install chromium
 
-      - name: Ejecutar scraper y geocodificar
+      - name: Ejecutar scraper MICOF
         run: python scraper/scraper.py
 
       - name: Subir HTML de diagnóstico si no hubo resultados
@@ -40,5 +40,5 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add public/data/guardias.json scraper/coords_cache.json
+          git add public/data/guardias.json
           git diff --quiet && git diff --staged --quiet || (git commit -m "chore: actualizar turnos de guardia" && git push)

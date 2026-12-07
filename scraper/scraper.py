@@ -1,26 +1,17 @@
 import json
 import os
 import re
-import time
 from datetime import datetime
-import requests
+from urllib.parse import parse_qs, urlencode, urlparse
+
 from bs4 import BeautifulSoup
 from playwright.sync_api import sync_playwright
 
-CACHE_PATH = "scraper/coords_cache.json"
 OUTPUT_PATH = "public/data/guardias.json"
 DEBUG_HTML_PATH = "scraper/debug_last_run.html"
+MICOF_URL = "https://www.micof.es/ver/124/"
 MUNICIPIOS_OBJETIVO = ["Chiva", "Cheste", "Buñol", "Godelleta", "Aldaia"]
-FUENTES = [
-    ("MICOF Valencia", "https://www.micof.es/guardias"),
-]
-
-
-def cargar_json(path, default):
-    if os.path.exists(path):
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    return default
+HORARIO_RE = re.compile(r"(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})")
 
 
 def limpiar_telefono(raw_tel):
@@ -28,174 +19,170 @@ def limpiar_telefono(raw_tel):
     return digitos[-9:] if len(digitos) >= 9 else digitos
 
 
-def geocodificar(direccion, municipio, cache):
-    clave = f"{direccion}, {municipio}".lower().strip()
-    if clave in cache:
-        return cache[clave]
-
-    try:
-        resp = requests.get(
-            "https://nominatim.openstreetmap.org/search",
-            params={
-                "q": f"{direccion}, {municipio}, Valencia, España",
-                "format": "json",
-                "limit": 1,
-            },
-            headers={"User-Agent": "FarmaGuardiaApp/1.0 (contacto@farmaguardia.local)"},
-            timeout=10,
-        ).json()
-        # Respetar límite de uso gratuito de OpenStreetMap (1 req/seg)
-        time.sleep(1.1)
-
-        if resp:
-            coords = {"lat": float(resp[0]["lat"]), "lng": float(resp[0]["lon"])}
-            cache[clave] = coords
-            return coords
-    except Exception as exc:
-        print(f"Error geocodificando {clave}: {exc}")
-
-    return None
+def separar_direccion_municipio(direccion_raw, municipio_buscado):
+    match = re.search(r"[.,]\s*([^.,]+)$", direccion_raw.strip())
+    if match:
+        direccion = direccion_raw[:match.start()].strip(" .,")
+        municipio = match.group(1).strip()
+        if direccion and re.fullmatch(r"[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ'’ -]*", municipio):
+            return direccion, municipio
+    return direccion_raw.strip(), municipio_buscado
 
 
-def extraer_desde_html(html, municipio, cache, offset_id=0):
+def parsear_horario(horario):
+    tramos = HORARIO_RE.findall(horario or "")
+    if not tramos:
+        return None
+
+    es_24h = bool(re.search(r"\b24\s*(?:h|horas)\b", horario, re.IGNORECASE)) or any(
+        inicio == fin for inicio, fin in tramos
+    )
+    return {
+        "apertura": tramos[0][0],
+        "cierre": tramos[-1][1],
+        "tramos": [f"{inicio}-{fin}" for inicio, fin in tramos],
+        "es24h": es_24h,
+        "timbreNocturno": es_24h,
+        "servicios": ["Guardia 24h", "Timbre nocturno"] if es_24h else ["Farmacia de guardia"],
+        "notas": f"Horario MICOF: {horario}",
+    }
+
+
+def extraer_coordenadas(href):
+    query = parse_qs(urlparse(href or "").query)
+    valores = query.get("q", [])
+    if not valores:
+        return None
+
+    match = re.fullmatch(
+        r"\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*",
+        valores[0],
+    )
+    if not match:
+        return None
+
+    lat, lng = map(float, match.groups())
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        return None
+    return lat, lng
+
+
+def extraer_items_municipio(html, municipio_buscado, ids_vistos):
     soup = BeautifulSoup(html, "html.parser")
-    encontradas = []
+    items = soup.select(".farmacia-resultados--listado .farmacia-resultados__item")
+    resultados = []
 
-    for idx, fila in enumerate(soup.select("table tbody tr")):
-        celdas = [td.get_text(" ", strip=True) for td in fila.find_all("td")]
-        if len(celdas) < 4:
+    for idx, item in enumerate(items, start=1):
+        estilo = (item.get("style") or "").replace(" ", "").lower()
+        if item.has_attr("hidden") or "display:none" in estilo:
             continue
 
-        nombre, direccion, telefono, horario = celdas[:4]
-        if not nombre or not direccion or not horario:
+        direccion_el = item.select_one(".farmacia-resultados__direccion")
+        if not direccion_el:
             continue
-
-        coords = geocodificar(direccion, municipio, cache)
-        if not coords:
-            continue
-
-        es_24h = (
-            "24" in horario
-            or "09:00 - 09:00" in horario
-            or "nocturna" in horario.lower()
+        direccion_raw = direccion_el.get_text(" ", strip=True)
+        direccion, municipio = separar_direccion_municipio(
+            direccion_raw, municipio_buscado
         )
-        encontradas.append({
-            "id": f"{municipio.lower()}-{offset_id + idx + 1}",
-            "nombre": nombre,
+
+        telefono = ""
+        horarios = []
+        for elemento in item.select(".farmacia-detalle__horario"):
+            texto = elemento.get_text(" ", strip=True)
+            if texto.lower().startswith("tel"):
+                telefono = limpiar_telefono(texto)
+            elif texto:
+                horarios.append(texto)
+        horario = ", ".join(horarios)
+        info_horario = parsear_horario(horario)
+        if not info_horario:
+            print(f"{municipio}: se omite farmacia sin horario reconocible ({direccion}).")
+            continue
+
+        mapa_el = item.select_one(
+            ".farmacia-detalle__link a[href*='maps.google.com'][href*='q='], "
+            ".farmacia-detalle__link a[href*='google.com/maps'][href*='q=']"
+        )
+        coordenadas = extraer_coordenadas(mapa_el.get("href") if mapa_el else "")
+        if not coordenadas:
+            print(f"{municipio}: se omite farmacia sin coordenadas válidas ({direccion}).")
+            continue
+        lat, lng = coordenadas
+
+        ficha_el = item.select_one(".farmacia-detalle__link a[href*='/farmacia/ver/']")
+        href_ficha = ficha_el.get("href", "") if ficha_el else ""
+        id_match = re.search(r"/farmacia/ver/(\d+)", href_ficha)
+        micof_id = id_match.group(1) if id_match else None
+        unique_id = micof_id or f"{municipio.lower()}-{limpiar_telefono(telefono) or idx}"
+        if unique_id in ids_vistos:
+            if municipio_buscado not in ids_vistos[unique_id]["municipiosBusqueda"]:
+                ids_vistos[unique_id]["municipiosBusqueda"].append(municipio_buscado)
+            continue
+
+        farmacia = {
+            "id": f"micof-{unique_id}",
+            "nombre": f"Farmacia MICOF {micof_id}" if micof_id else f"Farmacia de guardia en {municipio}",
             "direccion": direccion,
             "municipio": municipio,
-            "telefono": limpiar_telefono(telefono),
-            "apertura": "09:00",
-            "cierre": "09:00" if es_24h else "22:00",
-            "es24h": es_24h,
-            "timbreNocturno": es_24h,
-            "lat": coords["lat"],
-            "lng": coords["lng"],
-            "servicios": ["Guardia 24h", "Timbre nocturno"] if es_24h else ["Turno diurno"],
-            "notas": f"Horario oficial publicado: {horario}",
-        })
+            "municipiosBusqueda": [municipio_buscado],
+            "telefono": telefono,
+            "lat": lat,
+            "lng": lng,
+            **info_horario,
+        }
+        ids_vistos[unique_id] = farmacia
+        resultados.append(farmacia)
 
-    return encontradas
-
-
-def buscar_en_url(page, nombre_fuente, url, cache):
-    resultados = []
-    print(f"Probando fuente: {nombre_fuente} ({url})")
-    page.goto(url, wait_until="domcontentloaded", timeout=30000)
-    page.wait_for_timeout(1500)
-    print(f"Página cargada: {page.url} | Título: {page.title()}")
-
-    if "anti-ddos" in page.title().lower() or "firewall" in page.title().lower():
-        print(f"{nombre_fuente}: el sitio muestra una página de protección; no se intentará sortearla.")
-        return resultados
-
-    for municipio in MUNICIPIOS_OBJETIVO:
-        contextos = [page] + list(page.frames)
-        for indice_contexto, contexto in enumerate(contextos):
-            try:
-                input_loc = contexto.locator(
-                    "input[name*='localidad' i], input[name*='municipio' i], "
-                    "input[placeholder*='localidad' i], input[placeholder*='municipio' i], "
-                    "input[placeholder*='población' i], input[type='search']"
-                ).first
-                if input_loc.count() == 0 or not input_loc.is_visible():
-                    continue
-
-                submit_loc = contexto.locator(
-                    "button[type='submit'], input[type='submit'], button:has-text('Buscar')"
-                ).first
-                print(
-                    f"{nombre_fuente}/{municipio}: formulario encontrado "
-                    f"en contexto {indice_contexto}; botones={submit_loc.count()}"
-                )
-                input_loc.fill(municipio)
-                if submit_loc.count() > 0 and submit_loc.is_visible():
-                    submit_loc.click()
-                else:
-                    input_loc.press("Enter")
-                page.wait_for_timeout(1500)
-
-                html = contexto.content()
-                nuevas = extraer_desde_html(html, municipio, cache, len(resultados))
-                print(f"{nombre_fuente}/{municipio}: filas válidas={len(nuevas)}")
-                if nuevas:
-                    resultados.extend(nuevas)
-                    break
-            except Exception as exc:
-                print(
-                    f"Error buscando {municipio} en {nombre_fuente}, "
-                    f"contexto {indice_contexto}: {exc}"
-                )
-
-        if resultados:
-            break
-
-    if not resultados:
-        print(f"{nombre_fuente}: no se extrajeron resultados.")
-    return resultados
+    return resultados, len(items)
 
 
 def ejecutar_scraping():
-    cache = cargar_json(CACHE_PATH, {})
     farmacias_extraidas = []
-    endpoints_detectados = set()
-    fuente_exitosa = None
+    ids_vistos = {}
+    ultimo_html = ""
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         page = browser.new_page()
+        endpoints_detectados = set()
 
         def on_response(response):
             content_type = response.headers.get("content-type", "").lower()
-            palabras_clave = ("guardia", "farmacia", "turno", "oficina")
+            keywords = ("guardia", "farmacia", "turno", "oficina")
             if "application/json" in content_type and any(
-                palabra in response.url.lower() for palabra in palabras_clave
+                keyword in response.url.lower() for keyword in keywords
             ):
-                endpoint = response.url.split("?", 1)[0].split("#", 1)[0]
-                endpoints_detectados.add(endpoint)
+                endpoints_detectados.add(response.url.split("?", 1)[0].split("#", 1)[0])
 
         page.on("response", on_response)
 
         try:
-            for nombre_fuente, url in FUENTES:
+            for municipio in MUNICIPIOS_OBJETIVO:
+                query = urlencode({
+                    "buscarLocalidadCp": municipio,
+                    "buscarGuardia": "on",
+                })
+                url = f"{MICOF_URL}?{query}"
+                print(f"Consultando MICOF para {municipio}: {url}")
                 try:
-                    resultados = buscar_en_url(
-                        page, nombre_fuente, url, cache
+                    page.goto(url, wait_until="domcontentloaded", timeout=30000)
+                    page.wait_for_timeout(500)
+                    ultimo_html = page.content()
+                    print(f"Página recibida: {page.url} | Título: {page.title()}")
+
+                    if "anti-ddos" in page.title().lower() or "firewall" in page.title().lower():
+                        print(f"{municipio}: MICOF muestra una página de protección; no se intentará sortearla.")
+                        continue
+
+                    nuevas, total_items = extraer_items_municipio(
+                        ultimo_html, municipio, ids_vistos
                     )
+                    print(f"{municipio}: tarjetas={total_items}, farmacias válidas={len(nuevas)}.")
+                    farmacias_extraidas.extend(nuevas)
+                    page.wait_for_timeout(1000)
                 except Exception as exc:
-                    print(f"Fallo accediendo a {nombre_fuente}: {exc}")
-                    resultados = []
-                if resultados:
-                    farmacias_extraidas = resultados
-                    fuente_exitosa = nombre_fuente
-                    break
-        except Exception as exc:
-            print(f"Error durante scraping: {exc}")
+                    print(f"Error consultando MICOF para {municipio}: {exc}")
         finally:
-            if not farmacias_extraidas:
-                with open(DEBUG_HTML_PATH, "w", encoding="utf-8") as f:
-                    f.write(page.content())
-                print(f"Sin farmacias extraídas. HTML de diagnóstico guardado en {DEBUG_HTML_PATH}.")
             browser.close()
 
     if endpoints_detectados:
@@ -203,22 +190,21 @@ def ejecutar_scraping():
     else:
         print("No se detectaron endpoints JSON relacionados con guardias.")
 
-    # Protección: solo sobrescribir guardias.json si se extrajeron datos válidos
     if farmacias_extraidas:
         salida = {
             "actualizado": datetime.now().astimezone().isoformat(),
-            "fuente": fuente_exitosa,
-            "farmacias": farmacias_extraidas
+            "fuente": "MICOF Valencia",
+            "farmacias": farmacias_extraidas,
         }
         os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-        with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
-            json.dump(salida, f, ensure_ascii=False, indent=2)
-        print(f"OK: {len(farmacias_extraidas)} farmacias actualizadas desde {fuente_exitosa}.")
+        with open(OUTPUT_PATH, "w", encoding="utf-8") as archivo:
+            json.dump(salida, archivo, ensure_ascii=False, indent=2)
+        print(f"OK: {len(farmacias_extraidas)} farmacias MICOF guardadas en {OUTPUT_PATH}.")
     else:
-        print("Sin cambios nuevos: se conservan los datos anteriores en guardias.json.")
-
-    with open(CACHE_PATH, "w", encoding="utf-8") as f:
-        json.dump(cache, f, ensure_ascii=False, indent=2)
+        os.makedirs(os.path.dirname(DEBUG_HTML_PATH), exist_ok=True)
+        with open(DEBUG_HTML_PATH, "w", encoding="utf-8") as archivo:
+            archivo.write(ultimo_html)
+        print(f"Sin resultados válidos; se conservan los datos actuales. HTML guardado en {DEBUG_HTML_PATH}.")
 
 
 if __name__ == "__main__":

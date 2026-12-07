@@ -8,8 +8,7 @@ Aplicación web progresiva (**PWA**) optimizada para móvil con arquitectura **M
 farmaguardia/
 ├── .github/workflows/update.yml   # Automatización diaria en GitHub Actions
 ├── scraper/
-│   ├── scraper.py                 # Scraper con Playwright + caché OpenStreetMap
-│   ├── coords_cache.json          # Caché geográfica de farmacias
+│   ├── scraper.py                 # Scraper MICOF con coordenadas de Google Maps
 │   └── requirements.txt           # Dependencias Python
 ├── public/
 │   ├── index.html                 # Interfaz móvil completa (Leaflet + Tailwind)

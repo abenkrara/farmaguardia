@@ -423,14 +423,51 @@
         };
       }
 
-      // Standard daytime shift (e.g. 09:00 - 22:00)
-      const [openH, openM] = pharma.apertura.split(':').map(Number);
-      const [closeH, closeM] = pharma.cierre.split(':').map(Number);
-      const openMins = openH * 60 + openM;
-      const closeMins = closeH * 60 + closeM;
+      const parseTime = (value) => {
+        const match = String(value || '').match(/^(\d{1,2}):(\d{2})$/);
+        if (!match) return null;
+        const hours = Number(match[1]);
+        const minutes = Number(match[2]);
+        return hours < 24 && minutes < 60 ? hours * 60 + minutes : null;
+      };
+      const ranges = Array.isArray(pharma.tramos)
+        ? pharma.tramos.map((range) => {
+            const match = String(range).match(/^\s*(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})\s*$/);
+            if (!match) return null;
+            const openMins = parseTime(match[1]);
+            const closeMins = parseTime(match[2]);
+            return openMins === null || closeMins === null
+              ? null
+              : { openMins, closeMins, open: match[1], close: match[2] };
+          }).filter(Boolean)
+        : [];
+      if (ranges.length === 0) {
+        const openMins = parseTime(pharma.apertura);
+        const closeMins = parseTime(pharma.cierre);
+        if (openMins !== null && closeMins !== null) {
+          ranges.push({
+            openMins,
+            closeMins,
+            open: pharma.apertura,
+            close: pharma.cierre
+          });
+        }
+      }
+      const scheduleLabel = ranges
+        .map((range) => `${range.open}-${range.close}`)
+        .join(', ');
 
-      if (nowMins >= openMins && nowMins < closeMins) {
-        const minsLeft = closeMins - nowMins;
+      for (const range of ranges) {
+        const wrapsMidnight = range.closeMins <= range.openMins;
+        const effectiveNow = wrapsMidnight && nowMins < range.closeMins
+          ? nowMins + 24 * 60
+          : nowMins;
+        const effectiveClose = wrapsMidnight
+          ? range.closeMins + 24 * 60
+          : range.closeMins;
+        if (effectiveNow < range.openMins || effectiveNow >= effectiveClose) continue;
+
+        const minsLeft = effectiveClose - effectiveNow;
         if (minsLeft <= 45) {
           return {
             code: 'closing',
@@ -438,26 +475,27 @@
             priority: 2,
             label: `CIERRA EN ${minsLeft} MIN`,
             badgeClass: 'bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse',
-            subHorario: `Horario: ${pharma.apertura} - ${pharma.cierre}`
+            subHorario: `Horario: ${scheduleLabel}`
           };
         }
         return {
           code: 'open',
           isOpen: true,
           priority: 1,
-          label: `ABIERTA HASTA ${pharma.cierre}`,
+          label: `ABIERTA HASTA ${range.close}`,
           badgeClass: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40',
-          subHorario: `Horario: ${pharma.apertura} - ${pharma.cierre}`
+          subHorario: `Horario: ${scheduleLabel}`
         };
       }
 
+      const nextRange = ranges.find((range) => range.openMins > nowMins) || ranges[0];
       return {
         code: 'closed',
         isOpen: false,
         priority: 3,
-        label: `CERRADA · ABRE ${pharma.apertura}`,
+        label: nextRange ? `CERRADA · ABRE ${nextRange.open}` : 'HORARIO NO DISPONIBLE',
         badgeClass: 'bg-slate-700/40 text-slate-400 border border-slate-600/40',
-        subHorario: `Turno finalizado (${pharma.apertura} - ${pharma.cierre})`
+        subHorario: scheduleLabel ? `Horario: ${scheduleLabel}` : 'Horario no disponible'
       };
     }
 
@@ -559,7 +597,8 @@
           if (activeFilter === '24h' && !p.es24h) return false;
           if (activeFilter === 'timbre' && !p.timbreNocturno) return false;
           if (searchQuery) {
-            const haystack = normalizeText(`${p.nombre} ${p.direccion} ${p.municipio}`);
+            const zonas = Array.isArray(p.municipiosBusqueda) ? p.municipiosBusqueda.join(' ') : '';
+            const haystack = normalizeText(`${p.nombre} ${p.direccion} ${p.municipio} ${zonas}`);
             if (!haystack.includes(searchQuery)) return false;
           }
           return true;
