@@ -183,9 +183,12 @@
     <!-- Drag Handle + View Snap Controls -->
     <div id="sheet-handle" class="pt-2.5 pb-2 px-4 cursor-grab active:cursor-grabbing select-none shrink-0">
       <div class="w-10 h-1.5 bg-slate-600/70 rounded-full mx-auto mb-2.5"></div>
-      <div class="max-w-lg mx-auto flex items-center justify-between">
-        <div>
-          <h2 id="sheet-title" class="text-sm font-bold text-white">Farmacias de guardia cercanas</h2>
+      <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h2 id="sheet-title" class="text-sm font-bold text-white truncate">Farmacias de guardia cercanas</h2>
+            <span id="freshness-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">Fecha desconocida</span>
+          </div>
           <p id="sheet-subtitle" class="text-[11px] text-slate-400">Ordenadas por disponibilidad y distancia</p>
         </div>
         <div class="flex bg-white/5 p-0.5 rounded-xl border border-white/10 text-[11px] font-semibold">
@@ -195,8 +198,22 @@
         </div>
       </div>
 
+      <!-- Instant Search (accent-insensitive) -->
+      <div class="max-w-lg mx-auto mt-2.5 relative">
+        <input
+          id="search-input"
+          type="search"
+          oninput="setSearchQuery(this.value)"
+          placeholder="Buscar pueblo, calle o farmacia (ej. Cheste, Buñol)..."
+          class="w-full bg-white/5 border border-white/10 focus:border-emerald-500/50 focus:outline-none rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-400 transition"
+        />
+        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+        </svg>
+      </div>
+
       <!-- Quick Thumb Filter Pills -->
-      <div class="max-w-lg mx-auto flex items-center gap-2 overflow-x-auto no-scrollbar mt-3 pb-0.5">
+      <div class="max-w-lg mx-auto flex items-center gap-2 overflow-x-auto no-scrollbar mt-2.5 pb-0.5">
         <button onclick="setFilter('all')" data-filter="all" class="filter-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500 text-night">Todas</button>
         <button onclick="setFilter('open')" data-filter="open" class="filter-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/5 text-slate-300 border border-white/10">Abiertas ahora</button>
         <button onclick="setFilter('24h')" data-filter="24h" class="filter-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/5 text-slate-300 border border-white/10">24h / Nocturna</button>
@@ -261,10 +278,50 @@
     let rawPharmacies = [];
     let userLocation = { lat: 39.4735, lng: -0.7186, isFallback: true }; // Default: Chiva center
     let activeFilter = 'all';
+    let searchQuery = '';
+    let lastUpdatedIso = null;
     let simulatedTime = null; // null = real system clock
     let selectedId = null;
     let map, userMarker;
     let markersLayer = [];
+
+    function normalizeText(str) {
+      return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+    }
+
+    function setSearchQuery(value) {
+      searchQuery = normalizeText(value);
+      renderApp();
+    }
+
+    function updateFreshnessBadge() {
+      const badge = document.getElementById('freshness-badge');
+      if (!badge) return;
+
+      const updatedDate = lastUpdatedIso ? new Date(lastUpdatedIso) : null;
+      if (!updatedDate || Number.isNaN(updatedDate.getTime())) {
+        badge.textContent = 'Fecha desconocida';
+        badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0';
+        return;
+      }
+
+      const diffHours = (Date.now() - updatedDate.getTime()) / 36e5;
+      const hh = String(updatedDate.getHours()).padStart(2, '0');
+      const mm = String(updatedDate.getMinutes()).padStart(2, '0');
+
+      if (diffHours <= 24) {
+        badge.textContent = `Al día · ${hh}:${mm}`;
+        badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0';
+      } else {
+        const days = Math.max(1, Math.floor(diffHours / 24));
+        badge.textContent = `Hace ${days}d`;
+        badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0';
+      }
+    }
 
     // Initialize Leaflet Dark Map
     function initMap() {
@@ -408,15 +465,47 @@
     async function loadPharmacies() {
       try {
         const res = await fetch('/data/guardias.json');
-        if (!res.ok) throw new Error('Network error');
+        if (!res.ok) throw new Error(`Network error: ${res.status}`);
         const data = await res.json();
-        rawPharmacies = data.farmacias || [];
-        localStorage.setItem('fg_cached_data', JSON.stringify(rawPharmacies));
+        if (!data || !Array.isArray(data.farmacias)) {
+          throw new Error('Invalid pharmacy data');
+        }
+        rawPharmacies = data.farmacias;
+        lastUpdatedIso = typeof data.actualizado === 'string' ? data.actualizado : null;
         document.getElementById('offline-badge').classList.add('hidden');
-      } catch (e) {
-        const cached = localStorage.getItem('fg_cached_data');
-        if (cached) {
-          rawPharmacies = JSON.parse(cached);
+        try {
+          localStorage.setItem('fg_cached_data', JSON.stringify({
+            farmacias: rawPharmacies,
+            actualizado: lastUpdatedIso
+          }));
+        } catch (storageError) {
+          console.warn('No se pudo guardar la caché local de farmacias.', storageError);
+        }
+      } catch (error) {
+        console.warn('No se pudieron cargar las farmacias en línea.', error);
+        try {
+          const cached = localStorage.getItem('fg_cached_data');
+          if (cached) {
+            const payload = JSON.parse(cached);
+            if (Array.isArray(payload)) {
+              rawPharmacies = payload;
+              lastUpdatedIso = null;
+            } else if (payload && typeof payload === 'object') {
+              rawPharmacies = Array.isArray(payload.farmacias) ? payload.farmacias : [];
+              lastUpdatedIso = typeof payload.actualizado === 'string' ? payload.actualizado : null;
+            } else {
+              throw new Error('Invalid cached pharmacy data');
+            }
+            document.getElementById('offline-badge').classList.remove('hidden');
+          } else {
+            rawPharmacies = [];
+            lastUpdatedIso = null;
+            document.getElementById('offline-badge').classList.remove('hidden');
+          }
+        } catch (cacheError) {
+          console.error('No se pudo leer la caché local de farmacias.', cacheError);
+          rawPharmacies = [];
+          lastUpdatedIso = null;
           document.getElementById('offline-badge').classList.remove('hidden');
         }
       }
@@ -457,6 +546,7 @@
     // Render Map Pins & Bottom Sheet List
     function renderApp() {
       updateClockDisplay();
+      updateFreshnessBadge();
 
       const enriched = rawPharmacies
         .map((p) => {
@@ -465,9 +555,13 @@
           return { ...p, status, distKm };
         })
         .filter((p) => {
-          if (activeFilter === 'open') return p.status.isOpen;
-          if (activeFilter === '24h') return p.es24h;
-          if (activeFilter === 'timbre') return p.timbreNocturno;
+          if (activeFilter === 'open' && !p.status.isOpen) return false;
+          if (activeFilter === '24h' && !p.es24h) return false;
+          if (activeFilter === 'timbre' && !p.timbreNocturno) return false;
+          if (searchQuery) {
+            const haystack = normalizeText(`${p.nombre} ${p.direccion} ${p.municipio}`);
+            if (!haystack.includes(searchQuery)) return false;
+          }
           return true;
         })
         .sort((a, b) => {

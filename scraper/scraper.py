@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import time
 from datetime import datetime
 import requests
@@ -8,6 +9,7 @@ from playwright.sync_api import sync_playwright
 
 CACHE_PATH = "scraper/coords_cache.json"
 OUTPUT_PATH = "public/data/guardias.json"
+DEBUG_HTML_PATH = "scraper/debug_last_run.html"
 MUNICIPIOS_OBJETIVO = ["Chiva", "Cheste", "Buñol", "Godelleta", "Aldaia"]
 
 
@@ -16,6 +18,11 @@ def cargar_json(path, default):
         with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
     return default
+
+
+def limpiar_telefono(raw_tel):
+    digitos = re.sub(r"\D", "", raw_tel or "")
+    return digitos[-9:] if len(digitos) >= 9 else digitos
 
 
 def geocodificar(direccion, municipio, cache):
@@ -49,29 +56,50 @@ def geocodificar(direccion, municipio, cache):
 
 def ejecutar_scraping():
     cache = cargar_json(CACHE_PATH, {})
-    datos_previos = cargar_json(OUTPUT_PATH, {"farmacias": []})
     farmacias_extraidas = []
+    endpoints_detectados = set()
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         page = browser.new_page()
 
+        def on_response(response):
+            content_type = response.headers.get("content-type", "").lower()
+            if "application/json" in content_type and "guardia" in response.url.lower():
+                endpoint = response.url.split("?", 1)[0].split("#", 1)[0]
+                endpoints_detectados.add(endpoint)
+
+        page.on("response", on_response)
+
         try:
             # URL del buscador oficial del Colegio de Farmacéuticos (adaptar según provincia)
             page.goto("https://www.micof.es/guardias", wait_until="networkidle", timeout=25000)
+            print(f"Página cargada: {page.url} | Título: {page.title()}")
 
             for municipio in MUNICIPIOS_OBJETIVO:
-                # Adaptar selectores CSS al formulario web del COF correspondiente
-                input_loc = page.locator("input[name='localidad'], input[placeholder*='Localidad']").first
+                input_loc = page.locator(
+                    "input[name='localidad'], input[placeholder*='Localidad'], input[type='search']"
+                ).first
+                submit_loc = page.locator("button[type='submit'], input[type='submit']").first
+                print(
+                    f"{municipio}: campos de localidad={input_loc.count()}, "
+                    f"botones de búsqueda={submit_loc.count()}"
+                )
                 if input_loc.count() == 0:
+                    print(f"{municipio}: no se encontró el campo de localidad.")
+                    continue
+                if submit_loc.count() == 0:
+                    print(f"{municipio}: no se encontró el botón de búsqueda.")
                     continue
 
                 input_loc.fill(municipio)
-                page.locator("button[type='submit']").first.click()
+                submit_loc.click()
                 page.wait_for_timeout(1500)
 
                 soup = BeautifulSoup(page.content(), "html.parser")
-                for idx, fila in enumerate(soup.select("table tbody tr")):
+                filas = soup.select("table tbody tr")
+                print(f"{municipio}: filas de resultados encontradas={len(filas)}")
+                for idx, fila in enumerate(filas):
                     celdas = [td.get_text(strip=True) for td in fila.find_all("td")]
                     if len(celdas) < 4:
                         continue
@@ -87,7 +115,7 @@ def ejecutar_scraping():
                         "nombre": nombre,
                         "direccion": direccion,
                         "municipio": municipio,
-                        "telefono": telefono.replace(" ", ""),
+                        "telefono": limpiar_telefono(telefono),
                         "apertura": "09:00",
                         "cierre": "09:00" if es_24h else "22:00",
                         "es24h": es_24h,
@@ -97,10 +125,19 @@ def ejecutar_scraping():
                         "servicios": ["Guardia 24h", "Timbre nocturno"] if es_24h else ["Turno diurno"],
                         "notas": f"Horario oficial publicado: {horario}"
                     })
-        except Exception as e:
-            print(f"Aviso durante scraping: {e}")
+        except Exception as exc:
+            print(f"Error durante scraping: {exc}")
         finally:
+            if not farmacias_extraidas:
+                with open(DEBUG_HTML_PATH, "w", encoding="utf-8") as f:
+                    f.write(page.content())
+                print(f"Sin farmacias extraídas. HTML de diagnóstico guardado en {DEBUG_HTML_PATH}.")
             browser.close()
+
+    if endpoints_detectados:
+        print("Endpoints JSON detectados:", sorted(endpoints_detectados))
+    else:
+        print("No se detectaron endpoints JSON relacionados con guardias.")
 
     # Protección: solo sobrescribir guardias.json si se extrajeron datos válidos
     if farmacias_extraidas:
