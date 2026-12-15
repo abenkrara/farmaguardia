@@ -1,5 +1,5 @@
 {
-  "actualizado": "2026-12-14T00:02:28.248132+00:00",
+  "actualizado": "2026-12-15T05:33:05.564268+00:00",
   "fuente": "MICOF Valencia",
   "farmacias": [
     {
@@ -8,37 +8,38 @@
       "direccion": "C/ Antonio Machado,  Nº 17",
       "municipio": "Buñol",
       "municipiosBusqueda": [
+        "Cheste",
         "Buñol",
         "Godelleta"
       ],
       "telefono": "962500056",
       "lat": 39.4242939,
       "lng": -0.7878361,
-      "apertura": "00:00",
-      "cierre": "20:30",
+      "apertura": "08:00",
+      "cierre": "23:59",
       "tramos": [
-        "00:00-20:30"
+        "08:00-23:59"
       ],
-      "es24h": false,
+      "es24h": true,
       "timbreNocturno": false,
       "servicios": [
         "Farmacia de guardia"
       ],
-      "notas": "Horario MICOF: 00:00-20:30 (incluye horario de urgencias)",
-      "esGuardiaReal": false
+      "notas": "Horario MICOF: 08:00-23:59 (incluye horario de urgencias)",
+      "esGuardiaReal": true
     },
     {
-      "id": "micof-319",
-      "nombre": "Farmacia MICOF 319",
-      "direccion": "Pza. Del Pueblo, nº 9",
-      "municipio": "Buñol",
+      "id": "micof-333",
+      "nombre": "Farmacia MICOF 333",
+      "direccion": "C/ 9 De Octubre, Nº 32",
+      "municipio": "Llíria",
       "municipiosBusqueda": [
-        "Buñol",
+        "Cheste",
         "Godelleta"
       ],
-      "telefono": "962500954",
-      "lat": 39.4184526,
-      "lng": -0.7914523,
+      "telefono": "962780247",
+      "lat": 39.6264717,
+      "lng": -0.5955179,
       "apertura": "09:00",
       "cierre": "23:59",
       "tramos": [
@@ -53,11 +54,37 @@
       "esGuardiaReal": true
     },
     {
+      "id": "micof-936",
+      "nombre": "Farmacia MICOF 936",
+      "direccion": "Avda. de Benageber, nº 27",
+      "municipio": "San Antonio de Benagéber",
+      "municipiosBusqueda": [
+        "Cheste",
+        "Godelleta"
+      ],
+      "telefono": "961350317",
+      "lat": 39.561318,
+      "lng": -0.5013509,
+      "apertura": "00:00",
+      "cierre": "23:59",
+      "tramos": [
+        "00:00-23:59"
+      ],
+      "es24h": true,
+      "timbreNocturno": false,
+      "servicios": [
+        "Farmacia de guardia"
+      ],
+      "notas": "Horario MICOF: 00:00-23:59",
+      "esGuardiaReal": true
+    },
+    {
       "id": "micof-1214",
       "nombre": "Farmacia MICOF 1214",
       "direccion": "C/ Elena Tamarit, nº 12 esquina C/. Padre Méndez, nº 118",
       "municipio": "Torrent",
       "municipiosBusqueda": [
+        "Cheste",
         "Godelleta",
         "Aldaia"
       ],
@@ -78,16 +105,194 @@
       "esGuardiaReal": true
     },
     {
-      "id": "micof-598",
-      "nombre": "Farmacia MICOF 598",
-      "direccion": "Pza. de la Milagrosa, Nº 7",
+      "id": "micof-1144",
+      "nombre": "Farmacia MICOF 1144",
+      "direccion": "C/ Blas de Otero Esq. C/. Castellón, nº 1",
+      "municipio": "Manises",
+      "municipiosBusqueda": [
+        "Cheste",
+        "Godelleta",
+        "Aldaia"
+      ],
+      "telefono": "961546042",
+      "lat": 39.4865439,
+      "lng": -0.4497625,
+      "apertura": "09:00",
+      "cierre": "23:59",
+      "tramos": [
+        "09:00-23:59"
+      ],
+      "es24h": true,
+      "timbreNocturno": false,
+      "servicios": [
+        "Farmacia de guardia"
+      ],
+      "notas": "Horario MICOF: 09:00-23:59 (incluye horario de urgencias)",
+      "esGuardiaReal": true
+    },
+    {
+      "id": "micof-1224",
+      "nombre": "Farmacia MICOF 1224",
+      "direccion": "C/ Mestra Monforte, nº 19",
+      "municipio": "Paterna",
+      "municipiosBusqueda": [
+        "Cheste",
+        "Godelleta",
+        "Aldaia"
+      ],
+      "telefono": "961439957",
+      "lat": 39.5003409,
+      "lng": -0.4426309,
+      "apertura": "09:00",
+      "cierre": "23:59",
+      "tramos": [
+        "09:00-23:59"
+      ],
+      "es24h": true,
+      "timbreNocturno": false,
+      "servicios": [
+        "Farmacia de guardia"
+      ],
+      "notas": "Horario MICOF: 09:00-23:59 (incluye horario de urgencias)",
+      "esGuardiaReal": true
+    },
+    {
+      "id": "micof-1181",
+      "nombre": "Farmacia MICOF 1181",
+      "direccion": "C/. De La Paz, nº 6",
+      "municipio": "Bétera",
+      "municipiosBusqueda": [
+        "Cheste"
+      ],
+      "telefono": "961692045",
+      "lat": 39.5885194,
+      "lng": -0.4628564000000001,
+      "apertura": "00:00",
+      "cierre": "23:59",
+      "tramos": [
+        "00:00-23:59"
+      ],
+      "es24h": true,
+      "timbreNocturno": false,
+      "servicios": [
+        "Farmacia de guardia"
+      ],
+      "notas": "Horario MICOF: 00:00-23:59",
+      "esGuardiaReal": true
+    },
+    {
+      "id": "micof-388",
+      "nombre": "Farmacia MICOF 388",
+      "direccion": "C/ San Vicente, Nº 17",
+      "municipio": "Xirivella",
+      "municipiosBusqueda": [
+        "Cheste",
+        "Godelleta",
+        "Aldaia"
+      ],
+      "telefono": "963791921",
+      "lat": 39.466727,
+      "lng": -0.4270979,
+      "apertura": "08:30",
+      "cierre": "23:59",
+      "tramos": [
+        "08:30-23:59"
+      ],
+      "es24h": true,
+      "timbreNocturno": false,
+      "servicios": [
+        "Farmacia de guardia"
+      ],
+      "notas": "Horario MICOF: 08:30-23:59 (incluye horario de urgencias)",
+      "esGuardiaReal": true
+    },
+    {
+      "id": "micof-965",
+      "nombre": "Farmacia MICOF 965",
+      "direccion": "Avda. Ramón y Cajal, nº 38",
+      "municipio": "Godella",
+      "municipiosBusqueda": [
+        "Cheste"
+      ],
+      "telefono": "963630411",
+      "lat": 39.52023796522909,
+      "lng": -0.4194773252767145,
+      "apertura": "09:00",
+      "cierre": "23:59",
+      "tramos": [
+        "09:00-23:59"
+      ],
+      "es24h": true,
+      "timbreNocturno": false,
+      "servicios": [
+        "Farmacia de guardia"
+      ],
+      "notas": "Horario MICOF: 09:00-23:59 (incluye horario de urgencias)",
+      "esGuardiaReal": true
+    },
+    {
+      "id": "micof-244",
+      "nombre": "Farmacia MICOF 244",
+      "direccion": "C/ San Antonio, nº 53",
+      "municipio": "Mislata",
+      "municipiosBusqueda": [
+        "Cheste",
+        "Godelleta",
+        "Aldaia"
+      ],
+      "telefono": "963837593",
+      "lat": 39.475697,
+      "lng": -0.4157431,
+      "apertura": "08:00",
+      "cierre": "23:59",
+      "tramos": [
+        "08:00-23:59"
+      ],
+      "es24h": true,
+      "timbreNocturno": false,
+      "servicios": [
+        "Farmacia de guardia"
+      ],
+      "notas": "Horario MICOF: 08:00-23:59",
+      "esGuardiaReal": true
+    },
+    {
+      "id": "micof-319",
+      "nombre": "Farmacia MICOF 319",
+      "direccion": "Pza. Del Pueblo, nº 9",
+      "municipio": "Buñol",
+      "municipiosBusqueda": [
+        "Buñol",
+        "Godelleta"
+      ],
+      "telefono": "962500954",
+      "lat": 39.4184526,
+      "lng": -0.7914523,
+      "apertura": "00:00",
+      "cierre": "20:30",
+      "tramos": [
+        "00:00-13:30",
+        "17:00-20:30"
+      ],
+      "es24h": false,
+      "timbreNocturno": false,
+      "servicios": [
+        "Farmacia de guardia"
+      ],
+      "notas": "Horario MICOF: 00:00-13:30, 17:00-20:30 (incluye horario de urgencias)",
+      "esGuardiaReal": false
+    },
+    {
+      "id": "micof-891",
+      "nombre": "Farmacia MICOF 891",
+      "direccion": "C/ Carlos Albors, nº 34",
       "municipio": "Picassent",
       "municipiosBusqueda": [
         "Godelleta"
       ],
-      "telefono": "961230239",
-      "lat": 39.3637987,
-      "lng": -0.4620313,
+      "telefono": "961231859",
+      "lat": 39.365131391082635,
+      "lng": -0.4631955362856388,
       "apertura": "00:00",
       "cierre": "20:00",
       "tramos": [
@@ -103,17 +308,17 @@
       "esGuardiaReal": false
     },
     {
-      "id": "micof-683",
-      "nombre": "Farmacia MICOF 683",
-      "direccion": "Plaza  Rafael Attard, Nº 28",
+      "id": "micof-1279",
+      "nombre": "Farmacia MICOF 1279",
+      "direccion": "C/ Balmes, nº 5",
       "municipio": "Manises",
       "municipiosBusqueda": [
         "Godelleta",
         "Aldaia"
       ],
-      "telefono": "961546953",
-      "lat": 39.4937868,
-      "lng": -0.4635383,
+      "telefono": "961530906",
+      "lat": 39.4929283,
+      "lng": -0.4658451,
       "apertura": "00:00",
       "cierre": "21:00",
       "tramos": [
@@ -128,41 +333,42 @@
       "esGuardiaReal": false
     },
     {
-      "id": "micof-936",
-      "nombre": "Farmacia MICOF 936",
-      "direccion": "Avda. de Benageber, nº 27",
-      "municipio": "San Antonio de Benagéber",
+      "id": "micof-1216",
+      "nombre": "Farmacia MICOF 1216",
+      "direccion": "Avda. Constitución, nº 24",
+      "municipio": "Xirivella",
       "municipiosBusqueda": [
-        "Godelleta"
+        "Godelleta",
+        "Aldaia"
       ],
-      "telefono": "961350317",
-      "lat": 39.561318,
-      "lng": -0.5013509,
+      "telefono": "961333033",
+      "lat": 39.4627835,
+      "lng": -0.43313720000003286,
       "apertura": "00:00",
-      "cierre": "23:59",
+      "cierre": "21:00",
       "tramos": [
-        "00:00-23:59"
+        "00:00-21:00"
       ],
-      "es24h": true,
+      "es24h": false,
       "timbreNocturno": false,
       "servicios": [
         "Farmacia de guardia"
       ],
-      "notas": "Horario MICOF: 00:00-23:59",
-      "esGuardiaReal": true
+      "notas": "Horario MICOF: 00:00-21:00 (incluye horario de urgencias)",
+      "esGuardiaReal": false
     },
     {
-      "id": "micof-1185",
-      "nombre": "Farmacia MICOF 1185",
-      "direccion": "C/ Castanyer, nº 2",
+      "id": "micof-1187",
+      "nombre": "Farmacia MICOF 1187",
+      "direccion": "C/ Manises, s/n Edif. Ciudadela",
       "municipio": "Paterna",
       "municipiosBusqueda": [
         "Godelleta",
         "Aldaia"
       ],
-      "telefono": "961365774",
-      "lat": 39.5094738,
-      "lng": -0.4509501,
+      "telefono": "961365625",
+      "lat": 39.5037093,
+      "lng": -0.4431618,
       "apertura": "00:00",
       "cierre": "21:00",
       "tramos": [
@@ -177,53 +383,28 @@
       "esGuardiaReal": false
     },
     {
-      "id": "micof-554",
-      "nombre": "Farmacia MICOF 554",
-      "direccion": "Pza. Alqueria Nova, Nº 9. Xirivella (Bº de la luz)",
-      "municipio": "Godelleta",
-      "municipiosBusqueda": [
-        "Godelleta",
-        "Aldaia"
-      ],
-      "telefono": "963790668",
-      "lat": 39.467382,
-      "lng": -0.416378,
-      "apertura": "00:00",
-      "cierre": "21:30",
-      "tramos": [
-        "00:00-21:30"
-      ],
-      "es24h": false,
-      "timbreNocturno": false,
-      "servicios": [
-        "Farmacia de guardia"
-      ],
-      "notas": "Horario MICOF: 00:00-21:30 (incluye horario de urgencias)",
-      "esGuardiaReal": false
-    },
-    {
-      "id": "micof-1249",
-      "nombre": "Farmacia MICOF 1249",
-      "direccion": "C/ Creu Roja, nº 7 Local B",
+      "id": "micof-1275",
+      "nombre": "Farmacia MICOF 1275",
+      "direccion": "C/ M. Abriat Cantó, nº 2 Bajo",
       "municipio": "Llíria",
       "municipiosBusqueda": [
         "Godelleta"
       ],
-      "telefono": "962780212",
-      "lat": 39.628731679348334,
-      "lng": -0.5948221446454371,
+      "telefono": "962792266",
+      "lat": 39.6278688,
+      "lng": -0.5987203,
       "apertura": "00:00",
-      "cierre": "20:30",
+      "cierre": "20:00",
       "tramos": [
         "00:00-13:30",
-        "17:00-20:30"
+        "16:30-20:00"
       ],
       "es24h": false,
       "timbreNocturno": false,
       "servicios": [
         "Farmacia de guardia"
       ],
-      "notas": "Horario MICOF: 00:00-13:30, 17:00-20:30 (incluye horario de urgencias)",
+      "notas": "Horario MICOF: 00:00-13:30, 16:30-20:00 (incluye horario de urgencias)",
       "esGuardiaReal": false
     },
     {
@@ -252,16 +433,16 @@
       "esGuardiaReal": true
     },
     {
-      "id": "micof-375",
-      "nombre": "Farmacia MICOF 375",
-      "direccion": "Pza. Constitución, Nº 4",
-      "municipio": "Massanassa",
+      "id": "micof-1247",
+      "nombre": "Farmacia MICOF 1247",
+      "direccion": "C/ Orba, nº 10",
+      "municipio": "Benetússer",
       "municipiosBusqueda": [
         "Godelleta"
       ],
-      "telefono": "961250365",
-      "lat": 39.409467,
-      "lng": -0.3982622,
+      "telefono": "963765340",
+      "lat": 39.4180154,
+      "lng": -0.3968339,
       "apertura": "00:00",
       "cierre": "20:00",
       "tramos": [
@@ -277,16 +458,16 @@
       "esGuardiaReal": false
     },
     {
-      "id": "micof-891",
-      "nombre": "Farmacia MICOF 891",
-      "direccion": "C/ Carlos Albors, nº 34",
+      "id": "micof-277",
+      "nombre": "Farmacia MICOF 277",
+      "direccion": "C/ Dr.Soler, Nº 5",
       "municipio": "Picassent",
       "municipiosBusqueda": [
         "Godelleta"
       ],
-      "telefono": "961231859",
-      "lat": 39.365131391082635,
-      "lng": -0.4631955362856388,
+      "telefono": "961230688",
+      "lat": 39.362877,
+      "lng": -0.4586266,
       "apertura": "09:00",
       "cierre": "23:59",
       "tramos": [
@@ -301,91 +482,16 @@
       "esGuardiaReal": true
     },
     {
-      "id": "micof-1279",
-      "nombre": "Farmacia MICOF 1279",
-      "direccion": "C/ Balmes, nº 5",
-      "municipio": "Manises",
-      "municipiosBusqueda": [
-        "Godelleta",
-        "Aldaia"
-      ],
-      "telefono": "961530906",
-      "lat": 39.4929283,
-      "lng": -0.4658451,
-      "apertura": "09:00",
-      "cierre": "23:59",
-      "tramos": [
-        "09:00-23:59"
-      ],
-      "es24h": true,
-      "timbreNocturno": false,
-      "servicios": [
-        "Farmacia de guardia"
-      ],
-      "notas": "Horario MICOF: 09:00-23:59 (incluye horario de urgencias)",
-      "esGuardiaReal": true
-    },
-    {
-      "id": "micof-1216",
-      "nombre": "Farmacia MICOF 1216",
-      "direccion": "Avda. Constitución, nº 24",
-      "municipio": "Xirivella",
-      "municipiosBusqueda": [
-        "Godelleta",
-        "Aldaia"
-      ],
-      "telefono": "961333033",
-      "lat": 39.4627835,
-      "lng": -0.43313720000003286,
-      "apertura": "09:00",
-      "cierre": "23:59",
-      "tramos": [
-        "09:00-23:59"
-      ],
-      "es24h": true,
-      "timbreNocturno": false,
-      "servicios": [
-        "Farmacia de guardia"
-      ],
-      "notas": "Horario MICOF: 09:00-23:59 (incluye horario de urgencias)",
-      "esGuardiaReal": true
-    },
-    {
-      "id": "micof-1187",
-      "nombre": "Farmacia MICOF 1187",
-      "direccion": "C/ Manises, s/n Edif. Ciudadela",
-      "municipio": "Paterna",
-      "municipiosBusqueda": [
-        "Godelleta",
-        "Aldaia"
-      ],
-      "telefono": "961365625",
-      "lat": 39.5037093,
-      "lng": -0.4431618,
-      "apertura": "08:30",
-      "cierre": "23:59",
-      "tramos": [
-        "08:30-23:59"
-      ],
-      "es24h": true,
-      "timbreNocturno": false,
-      "servicios": [
-        "Farmacia de guardia"
-      ],
-      "notas": "Horario MICOF: 08:30-23:59 (incluye horario de urgencias)",
-      "esGuardiaReal": true
-    },
-    {
-      "id": "micof-1275",
-      "nombre": "Farmacia MICOF 1275",
-      "direccion": "C/ M. Abriat Cantó, nº 2 Bajo",
-      "municipio": "Llíria",
+      "id": "micof-560",
+      "nombre": "Farmacia MICOF 560",
+      "direccion": "Avda. Rambleta, Nº 30",
+      "municipio": "Catarroja",
       "municipiosBusqueda": [
         "Godelleta"
       ],
-      "telefono": "962792266",
-      "lat": 39.6278688,
-      "lng": -0.5987203,
+      "telefono": "961275001",
+      "lat": 39.4045746,
+      "lng": -0.4061884,
       "apertura": "09:00",
       "cierre": "23:59",
       "tramos": [
@@ -400,29 +506,29 @@
       "esGuardiaReal": true
     },
     {
-      "id": "micof-244",
-      "nombre": "Farmacia MICOF 244",
-      "direccion": "C/ San Antonio, nº 53",
-      "municipio": "Mislata",
+      "id": "micof-726",
+      "nombre": "Farmacia MICOF 726",
+      "direccion": "C/ Espartero, Nº 36",
+      "municipio": "Burjassot",
       "municipiosBusqueda": [
-        "Godelleta",
         "Aldaia"
       ],
-      "telefono": "963837593",
-      "lat": 39.475697,
-      "lng": -0.4157431,
-      "apertura": "08:00",
-      "cierre": "23:59",
+      "telefono": "963639645",
+      "lat": 39.5034207,
+      "lng": -0.4147878,
+      "apertura": "00:00",
+      "cierre": "20:30",
       "tramos": [
-        "08:00-23:59"
+        "00:00-14:00",
+        "16:30-20:30"
       ],
-      "es24h": true,
+      "es24h": false,
       "timbreNocturno": false,
       "servicios": [
         "Farmacia de guardia"
       ],
-      "notas": "Horario MICOF: 08:00-23:59",
-      "esGuardiaReal": true
+      "notas": "Horario MICOF: 00:00-14:00, 16:30-20:30 (incluye horario de urgencias)",
+      "esGuardiaReal": false
     },
     {
       "id": "micof-907",
@@ -512,60 +618,12 @@
       "tramos": [
         "00:00-23:59"
       ],
-      "es24h": false,
-      "timbreNocturno": false,
-      "servicios": [
-        "Farmacia de guardia"
-      ],
-      "notas": "Horario MICOF: 00:00-23:59",
-      "esGuardiaReal": false
-    },
-    {
-      "id": "micof-449",
-      "nombre": "Farmacia MICOF 449",
-      "direccion": "Carretera de Liria, Nº 25",
-      "municipio": "Burjassot",
-      "municipiosBusqueda": [
-        "Aldaia"
-      ],
-      "telefono": "963638070",
-      "lat": 39.5089748,
-      "lng": -0.4133389,
-      "apertura": "00:00",
-      "cierre": "22:00",
-      "tramos": [
-        "00:00-22:00"
-      ],
-      "es24h": false,
-      "timbreNocturno": false,
-      "servicios": [
-        "Farmacia de guardia"
-      ],
-      "notas": "Horario MICOF: 00:00-22:00 (incluye horario de urgencias)",
-      "esGuardiaReal": false
-    },
-    {
-      "id": "micof-726",
-      "nombre": "Farmacia MICOF 726",
-      "direccion": "C/ Espartero, Nº 36",
-      "municipio": "Burjassot",
-      "municipiosBusqueda": [
-        "Aldaia"
-      ],
-      "telefono": "963639645",
-      "lat": 39.5034207,
-      "lng": -0.4147878,
-      "apertura": "09:00",
-      "cierre": "23:59",
-      "tramos": [
-        "09:00-23:59"
-      ],
       "es24h": true,
       "timbreNocturno": false,
       "servicios": [
         "Farmacia de guardia"
       ],
-      "notas": "Horario MICOF: 09:00-23:59 (incluye horario de urgencias)",
+      "notas": "Horario MICOF: 00:00-23:59",
       "esGuardiaReal": true
     }
   ]
